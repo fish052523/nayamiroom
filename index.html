@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>悩み相談室 - 温馨留言板</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+
+        /* 柔和背景 + 整体样式 */
+        body {
+            background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+        }
+
+        /* 标题样式 */
+        .title {
+            text-align: center;
+            color: #6b7a8f;
+            margin-bottom: 30px;
+            font-size: 28px;
+            letter-spacing: 2px;
+        }
+
+        /* 输入区域 */
+        .input-area {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 40px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        input, textarea {
+            padding: 12px 15px;
+            border: 1px solid #e0e6ed;
+            border-radius: 8px;
+            outline: none;
+            font-size: 15px;
+            transition: 0.3s;
+        }
+
+        input:focus, textarea:focus {
+            border-color: #a8b8c8;
+            box-shadow: 0 0 0 3px rgba(168, 184, 200, 0.15);
+        }
+
+        #nickname {
+            flex: 1;
+        }
+
+        #content {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            background: #a8b8c8;
+            color: white;
+            cursor: pointer;
+            transition: 0.3s;
+            font-size: 15px;
+        }
+
+        .btn:hover {
+            background: #8b9cb3;
+        }
+
+        .admin-btn {
+            background: #e2a8a8;
+        }
+
+        .admin-btn:hover {
+            background: #d18e8e;
+        }
+
+        /* コメントリスト */
+        .message-list {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* コメント */
+        .message-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+            border-left: 4px solid #c8d4e0;
+        }
+
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .nickname {
+            font-weight: bold;
+            color: #6b7a8f;
+            font-size: 16px;
+        }
+
+        .time {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .message-content {
+            line-height: 1.6;
+            margin-bottom: 15px;
+            color: #444;
+        }
+
+        /* 操作按钮区 */
+        .action-bar {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .like-btn {
+            background: none;
+            border: none;
+            color: #a8b8c8;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .like-btn.active {
+            color: #ff8da1;
+        }
+
+        .delete-btn {
+            background: #f0b8b8;
+            padding: 6px 12px;
+            font-size: 13px;
+        }
+
+        .delete-btn:hover {
+            background: #e89a9a;
+        }
+
+        /* コメント欄 */
+        .comment-area {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px dashed #eee;
+        }
+
+        .comment-input {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .comment-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .comment-item {
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .comment-nick {
+            font-weight: bold;
+            color: #8b9cb3;
+            margin-right: 8px;
+        }
+
+        /* 提示文字 */
+        .tip {
+            text-align: center;
+            color: #999;
+            font-size: 14px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="title">✨ 悩み相談室 ✨</h1>
+
+        <!-- コメント欄 -->
+        <div class="input-area">
+            <div class="input-row">
+                <input type="text" id="nickname" placeholder="请输入你的昵称（必填）">
+                <button class="btn" onclick="publishMessage()">発表</button>
+                <button class="btn admin-btn" onclick="adminLogin()">管理人サインイン</button>
+            </div>
+            <textarea id="content" placeholder="ここに悩みを書きましょう"></textarea>
+        </div>
+
+        <!-- コメント欄 -->
+        <div class="message-list" id="messageList"></div>
+
+        <p class="tip">悩みを吐きましょう ♡</p>
+    </div>
+
+    <script>
+        // 1. 基础数据配置
+        let messages = JSON.parse(localStorage.getItem('nayamiMessages')) || []; // 留言数据
+        let isAdmin = false; // 管理员权限
+        const badWords = ['傻逼', '操', '妈的', '混蛋', '垃圾', '去死', '废物']; // 脏话过滤库
+        const ADMIN_PASSWORD = 'admin123'; // 管理员密码
+
+        // 2. 页面加载时渲染留言
+        window.onload = renderMessages;
+
+        // 3. 脏话过滤函数
+        function filterBadWords(str) {
+            let result = str;
+            badWords.forEach(word => {
+                const reg = new RegExp(word, 'g');
+                result = result.replace(reg, '***');
+            });
+            return result;
+        }
+
+        // 4. 发布留言
+        function publishMessage() {
+            const nickname = document.getElementById('nickname').value.trim();
+            let content = document.getElementById('content').value.trim();
+
+            // 校验输入
+            if (!nickname) {
+                alert('请先设置昵称哦！');
+                return;
+            }
+            if (!content) {
+                alert('请输入留言内容！');
+                return;
+            }
+
+            // 过滤脏话
+            content = filterBadWords(content);
+
+            // 创建留言对象
+            const message = {
+                id: Date.now(), // 唯一ID
+                nickname: nickname,
+                content: content,
+                time: new Date().toLocaleString(),
+                likes: 0,
+                likedUsers: [], // 记录点赞用户
+                comments: []
+            };
+
+            // 保存并渲染
+            messages.unshift(message);
+            saveMessages();
+            renderMessages();
+
+            // 清空输入框
+            document.getElementById('content').value = '';
+            alert('留言发布成功！');
+        }
+
+        // 5. 渲染所有留言
+        function renderMessages() {
+            const list = document.getElementById('messageList');
+            list.innerHTML = '';
+
+            messages.forEach(msg => {
+                const card = document.createElement('div');
+                card.className = 'message-card';
+                card.innerHTML = `
+                    <div class="message-header">
+                        <span class="nickname">${msg.nickname}</span>
+                        <span class="time">${msg.time}</span>
+                    </div>
+                    <div class="message-content">${msg.content}</div>
+                    
+                    <div class="action-bar">
+                        <button class="like-btn ${msg.likedUsers.includes(getCurrentNickname()) ? 'active' : ''}" 
+                                onclick="likeMessage(${msg.id})">
+                            ❤️ ${msg.likes}
+                        </button>
+                        
+                        ${getDeletePermission(msg) ? 
+                            `<button class="btn delete-btn" onclick="deleteMessage(${msg.id})">删除留言</button>` : ''}
+                    </div>
+
+                    <!-- 评论区域 -->
+                    <div class="comment-area">
+                        <div class="comment-input">
+                            <input type="text" class="comment-input-box" placeholder="写下你的评论..." 
+                                   onkeydown="if(event.key==='Enter')addComment(${msg.id})">
+                            <button class="btn" onclick="addComment(${msg.id})">发送</button>
+                        </div>
+                        <div class="comment-list">
+                            ${renderComments(msg.comments)}
+                        </div>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        // 6. 渲染评论
+        function renderComments(comments) {
+            if (comments.length === 0) return '<p style="font-size:13px;color:#999;">暂无评论，快来发表第一条吧~</p>';
+            return comments.map(com => `
+                <div class="comment-item">
+                    <span class="comment-nick">${com.nickname}：</span>
+                    ${com.content}
+                </div>
+            `).join('');
+        }
+
+        // 7. 点赞功能
+        function likeMessage(msgId) {
+            const nickname = getCurrentNickname();
+            if (!nickname) {
+                alert('请先设置昵称再点赞哦！');
+                return;
+            }
+
+            const msg = messages.find(item => item.id === msgId);
+            if (!msg.likedUsers.includes(nickname)) {
+                msg.likes++;
+                msg.likedUsers.push(nickname);
+            } else {
+                msg.likes--;
+                msg.likedUsers = msg.likedUsers.filter(user => user !== nickname);
+            }
+
+            saveMessages();
+            renderMessages();
+        }
+
+        // 8. 添加评论
+        function addComment(msgId) {
+            const nickname = getCurrentNickname();
+            if (!nickname) {
+                alert('请先设置昵称再评论哦！');
+                return;
+            }
+
+            // 获取当前留言的输入框
+            const cards = document.querySelectorAll('.message-card');
+            const index = messages.findIndex(m => m.id === msgId);
+            const input = cards[index].querySelector('.comment-input-box');
+            let content = input.value.trim();
+
+            if (!content) return;
+
+            // 过滤脏话
+            content = filterBadWords(content);
+            const comment = {
+                nickname: nickname,
+                content: content,
+                time: new Date().toLocaleString()
+            };
+
+            messages.find(m => m.id === msgId).comments.push(comment);
+            saveMessages();
+            renderMessages();
+            input.value = '';
+        }
+
+        // 9. 删除留言（权限控制）
+        function deleteMessage(msgId) {
+            if (!confirm('确定要删除这条留言吗？')) return;
+            messages = messages.filter(item => item.id !== msgId);
+            saveMessages();
+            renderMessages();
+            alert('删除成功！');
+        }
+
+        // 10. 管理员登录
+        function adminLogin() {
+            const pwd = prompt('请输入管理员密码：');
+            if (pwd === ADMIN_PASSWORD) {
+                isAdmin = true;
+                alert('管理员登录成功！获得所有留言删除权限');
+                renderMessages();
+            } else {
+                alert('密码错误！');
+            }
+        }
+
+        // 11. 获取删除权限
+        function getDeletePermission(msg) {
+            const nickname = getCurrentNickname();
+            return isAdmin || (nickname && msg.nickname === nickname);
+        }
+
+        // 12. 获取当前用户昵称
+        function getCurrentNickname() {
+            return document.getElementById('nickname').value.trim();
+        }
+
+        // 13. 本地存储保存留言
+        function saveMessages() {
+            localStorage.setItem('nayamiMessages', JSON.stringify(messages));
+        }
+    </script>
+</body>
+</html>
